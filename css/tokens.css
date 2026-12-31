@@ -1,0 +1,65 @@
+:root {
+  /* Brand & Primary */
+  --ds-primary: #1F4E79;
+  --ds-primary-hover: #173D60;
+  --ds-primary-soft: #E9F1FF;
+  --ds-primary-ink: #001D35;
+  --ds-bdx-navy: #00045A;
+
+  /* Surfaces */
+  --ds-canvas: #F8FAFC;
+  --ds-card: #FFFFFF;
+  --ds-subtle: #F1F5F9;
+
+  /* Text */
+  --ds-text: #0F172A;
+  --ds-text-secondary: #475569;
+  --ds-text-muted: #627188;
+
+  /* Borders */
+  --ds-border: #CBD5E1;
+  --ds-border-light: #E2E8F0;
+
+  /* Status & Semantic */
+  --ds-success: #15803D;
+  --ds-success-bg: #DCFCE7;
+  --ds-success-border: #BBF7D0;
+
+  --ds-info: #1D4ED8;
+  --ds-info-bg: #DBEAFE;
+  --ds-info-border: #BFDBFE;
+
+  --ds-warning: #B45309;
+  --ds-warning-bg: #FEF3C7;
+  --ds-warning-border: #FDE68A;
+
+  --ds-orange: #C2410C;
+  --ds-orange-bg: #FFEDD5;
+  --ds-orange-border: #FED7AA;
+
+  --ds-danger: #B91C1C;
+  --ds-danger-bg: #FEE2E2;
+  --ds-danger-border: #FECACA;
+
+  --ds-purple: #6D28D9;
+  --ds-purple-bg: #EDE9FE;
+  --ds-purple-border: #DDD6FE;
+
+  --ds-neutral-bg: #F1F5F9;
+  --ds-neutral-text: #475569;
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Layout */
+  --sidebar-width: 240px;
+  --sidebar-collapsed-width: 68px;
+  --topbar-height: 64px;
+  --footer-height: 41px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-full: 9999px;
+}
+
