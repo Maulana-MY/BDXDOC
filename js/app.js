@@ -7,6 +7,8 @@
     errorCode: '403',
     role: 'Document Controller',
     sidebarCollapsed: false,
+    mobileMenuOpen: false,
+    mobileSearchOpen: false,
     searchQuery: '',
     bellOpen: false,
     userMenuOpen: false,
@@ -159,6 +161,8 @@
     state.view = view;
     state.bellOpen = false;
     state.userMenuOpen = false;
+    state.mobileMenuOpen = false;
+    state.mobileSearchOpen = false;
     if (opts.docId) state.selectedDocId = opts.docId;
     if (opts.approvalDocId) state.approvalDocId = opts.approvalDocId;
     if (opts.detailSubTab) state.detailSubTab = opts.detailSubTab;
@@ -204,8 +208,8 @@
     const items = getVisibleNavItems();
     const activeView = (state.view === 'detail' || state.view === 'compare') ? 'documents' : state.view;
     return `
-      <aside class="sidebar ${state.sidebarCollapsed ? 'collapsed' : ''}">
-        <div>
+      <aside class="sidebar ${state.sidebarCollapsed ? 'collapsed' : ''} ${state.mobileMenuOpen ? 'mobile-open' : ''}" aria-label="Menu navigasi">
+        <div class="sidebar-top-scroll">
           <div class="sidebar-brand">
             <button class="brand-link" data-action="go-home" title="BDx DC-DocControl">
               ${state.sidebarCollapsed
@@ -219,8 +223,11 @@
                   </div>`
               }
             </button>
-            <button class="sidebar-toggle-btn" data-action="toggle-sidebar" title="${state.sidebarCollapsed ? 'Perluas menu samping' : 'Ciutkan menu samping'}">
+            <button class="sidebar-toggle-btn desktop-only-btn" data-action="toggle-sidebar" title="${state.sidebarCollapsed ? 'Perluas menu samping' : 'Ciutkan menu samping'}">
               ${ICONS.panelLeft}
+            </button>
+            <button class="sidebar-toggle-btn mobile-drawer-close" data-action="close-mobile-menu" title="Tutup menu" aria-label="Tutup menu">
+              ${ICONS.x}
             </button>
           </div>
           <nav class="sidebar-nav" aria-label="Navigasi utama">
@@ -236,12 +243,66 @@
               </button>
             `).join('')}
           </nav>
+          <div class="mobile-role-section">
+            <label class="mobile-role-label" for="mobile-role-select">Pratinjau Peran</label>
+            <select class="select-input" id="mobile-role-select">
+              ${Object.keys(DATA.roles).map(r => `<option value="${escapeHtml(r)}" ${state.role === r ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}
+            </select>
+            <button class="nav-item mobile-logout-item" data-nav="login">
+              <span class="nav-item-left">
+                <span class="nav-item-icon">${ICONS.logout}</span>
+                <span class="nav-label">Keluar (SSO Login)</span>
+              </span>
+            </button>
+          </div>
         </div>
         <div class="sidebar-footer" title="ISO 27001 & Tier-III Compliant">
           ${ICONS.lock}
           <span class="sidebar-footer-text">ISO 27001 &amp; Tier-III Compliant</span>
         </div>
       </aside>
+    `;
+  }
+
+  function renderMobileBottomNav() {
+    const pendingCount = getPendingApprovalDocs().length;
+    const unreadCount = getUnreadCount();
+    const activeView = (state.view === 'detail' || state.view === 'compare') ? 'documents' : state.view;
+    const canUpload = state.role !== 'Auditor';
+    const canApprove = ['Administrator', 'Document Controller'].includes(state.role);
+
+    const tabs = [
+      { id: 'tasks', label: 'Tugas', icon: ICONS.checkSquare },
+      { id: 'documents', label: 'Dokumen', icon: ICONS.fileText }
+    ];
+    if (canUpload) {
+      tabs.push({ id: 'upload', label: 'Unggah', icon: ICONS.upload });
+    }
+    if (canApprove) {
+      tabs.push({ id: 'approval', label: 'Setujui', icon: ICONS.userCheck, badge: pendingCount });
+    } else {
+      tabs.push({ id: 'notifications', label: 'Notif', icon: ICONS.bell, badge: unreadCount });
+    }
+
+    return `
+      <nav class="mobile-bottom-nav" aria-label="Navigasi cepat mobile">
+        ${tabs.map(t => `
+          <button class="mobile-bottom-item ${activeView === t.id && !state.mobileMenuOpen ? 'active' : ''}" data-nav="${t.id}">
+            <span class="mobile-bottom-icon">
+              ${t.icon}
+              ${t.badge ? `<span class="mobile-bottom-badge">${t.badge}</span>` : ''}
+            </span>
+            <span class="mobile-bottom-label">${escapeHtml(t.label)}</span>
+          </button>
+        `).join('')}
+        <button class="mobile-bottom-item ${state.mobileMenuOpen ? 'active' : ''}" data-action="toggle-mobile-menu" aria-label="Buka semua menu">
+          <span class="mobile-bottom-icon">
+            ${ICONS.menu}
+            ${canApprove && unreadCount > 0 ? `<span class="mobile-bottom-dot" aria-hidden="true"></span>` : ''}
+          </span>
+          <span class="mobile-bottom-label">Menu</span>
+        </button>
+      </nav>
     `;
   }
 
@@ -252,76 +313,111 @@
 
     return `
       <header class="topbar">
-        <div class="topbar-search">
-          <span class="topbar-search-icon">${ICONS.search}</span>
-          <input
-            type="text"
-            id="global-search-input"
-            placeholder="Cari nomor dokumen, judul, tag..."
-            value="${escapeHtml(state.searchQuery)}"
-          />
-          ${state.searchQuery ? `<button class="topbar-search-clear" data-action="clear-search" title="Hapus pencarian">${ICONS.x}</button>` : ''}
-        </div>
+        <div class="topbar-main-row">
+          <div class="topbar-left-mobile">
+            <button class="icon-btn mobile-menu-btn" data-action="toggle-mobile-menu" aria-label="Buka menu navigasi" title="Menu">
+              ${ICONS.menu}
+            </button>
+            <button class="mobile-brand-btn" data-action="go-home" aria-label="BDx DC-DocControl">
+              <img src="assets/img/bdx-logo.png" alt="BDx" class="mobile-brand-logo" />
+              <span class="mobile-brand-title">DC-DocControl</span>
+            </button>
+          </div>
 
-        <div class="topbar-actions">
-          <label class="role-switcher" title="Ubah pratinjau peran pengguna">
-            <span>Pratinjau Peran:</span>
-            <select id="role-select">
-              ${Object.keys(DATA.roles).map(r => `<option value="${escapeHtml(r)}" ${state.role === r ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}
-            </select>
-          </label>
+          <div class="topbar-search">
+            <span class="topbar-search-icon">${ICONS.search}</span>
+            <input
+              type="text"
+              id="global-search-input"
+              placeholder="Cari nomor dokumen, judul, tag..."
+              value="${escapeHtml(state.searchQuery)}"
+            />
+            ${state.searchQuery ? `<button class="topbar-search-clear" data-action="clear-search" title="Hapus pencarian">${ICONS.x}</button>` : ''}
+          </div>
 
-          <button class="icon-btn" data-action="toggle-bell" title="Notifikasi">
-            ${ICONS.bell}
-            ${unreadCount > 0 ? `<span class="bell-count">${unreadCount}</span>` : ''}
-          </button>
+          <div class="topbar-actions">
+            <label class="role-switcher" title="Ubah pratinjau peran pengguna">
+              <span>Pratinjau Peran:</span>
+              <select id="role-select">
+                ${Object.keys(DATA.roles).map(r => `<option value="${escapeHtml(r)}" ${state.role === r ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}
+              </select>
+            </label>
 
-          <button class="user-menu-btn" data-action="toggle-user-menu">
-            <span class="avatar-circle">${escapeHtml(roleMeta.initials)}</span>
-            <div>
-              <div class="user-meta-name">${escapeHtml(roleMeta.user)}</div>
-              <div class="user-meta-sub">${escapeHtml(roleMeta.subtitle)}</div>
-            </div>
-            ${ICONS.chevronDown}
-          </button>
+            <button class="icon-btn mobile-search-toggle ${state.mobileSearchOpen || state.searchQuery ? 'active' : ''}" data-action="toggle-mobile-search" aria-label="Cari dokumen" title="Cari dokumen">
+              ${ICONS.search}
+            </button>
 
-          ${state.bellOpen ? `
-            <div class="popover-menu">
-              <div class="popover-header">
-                <span>Notifikasi (${unreadCount} belum dibaca)</span>
-                <button class="btn-link" style="font-size:12px" data-action="mark-all-read">Tandai dibaca</button>
+            <button class="icon-btn" data-action="toggle-bell" title="Notifikasi" aria-label="Notifikasi">
+              ${ICONS.bell}
+              ${unreadCount > 0 ? `<span class="bell-count">${unreadCount}</span>` : ''}
+            </button>
+
+            <button class="user-menu-btn" data-action="toggle-user-menu" aria-label="Menu pengguna">
+              <span class="avatar-circle">${escapeHtml(roleMeta.initials)}</span>
+              <div class="user-meta-wrap">
+                <div class="user-meta-name">${escapeHtml(roleMeta.user)}</div>
+                <div class="user-meta-sub">${escapeHtml(roleMeta.subtitle)}</div>
               </div>
-              ${unreadNotifs.map(n => `
-                <button class="popover-item" data-notif-id="${escapeHtml(n.id)}">
-                  <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
-                    <strong style="font-size:12px;color:${n.unread ? 'var(--ds-primary)' : 'var(--ds-text)'}">${n.unread ? '● ' : ''}${escapeHtml(n.title)}</strong>
-                  </div>
-                  <span style="font-size:12px;color:var(--ds-text-secondary)">${escapeHtml(n.desc)}</span>
-                  <span style="font-size:11px;color:var(--ds-text-muted)">${escapeHtml(n.time)}</span>
-                </button>
-              `).join('')}
-              <div style="padding:8px 14px;background:var(--ds-canvas);text-align:center;border-top:1px solid var(--ds-border-light)">
-                <button class="btn-link" style="font-size:12px" data-nav="notifications">Lihat Semua Notifikasi</button>
-              </div>
-            </div>
-          ` : ''}
+              <span class="user-chevron">${ICONS.chevronDown}</span>
+            </button>
 
-          ${state.userMenuOpen ? `
-            <div class="popover-menu narrow">
-              <div class="popover-header">
-                <div>
-                  <div style="font-size:13px">${escapeHtml(roleMeta.user)}</div>
-                  <div style="font-size:11px;font-weight:400;color:var(--ds-text-muted)">${escapeHtml(roleMeta.empId)} · ${escapeHtml(roleMeta.dept)}</div>
+            ${state.bellOpen ? `
+              <div class="popover-menu">
+                <div class="popover-header">
+                  <span>Notifikasi (${unreadCount} belum dibaca)</span>
+                  <button class="btn-link" style="font-size:12px" data-action="mark-all-read">Tandai dibaca</button>
+                </div>
+                ${unreadNotifs.map(n => `
+                  <button class="popover-item" data-notif-id="${escapeHtml(n.id)}">
+                    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+                      <strong style="font-size:12px;color:${n.unread ? 'var(--ds-primary)' : 'var(--ds-text)'}">${n.unread ? '● ' : ''}${escapeHtml(n.title)}</strong>
+                    </div>
+                    <span style="font-size:12px;color:var(--ds-text-secondary)">${escapeHtml(n.desc)}</span>
+                    <span style="font-size:11px;color:var(--ds-text-muted)">${escapeHtml(n.time)}</span>
+                  </button>
+                `).join('')}
+                <div style="padding:8px 14px;background:var(--ds-canvas);text-align:center;border-top:1px solid var(--ds-border-light)">
+                  <button class="btn-link" style="font-size:12px" data-nav="notifications">Lihat Semua Notifikasi</button>
                 </div>
               </div>
-              <button class="popover-action-row" data-nav="tasks">${ICONS.checkSquare} Tugas Saya</button>
-              <button class="popover-action-row" data-nav="notifications">${ICONS.bell} Notifikasi (${unreadCount})</button>
-              <button class="popover-action-row" data-action="show-error" data-code="403">${ICONS.alertTriangle} Simulasi Error 403</button>
-              <button class="popover-action-row" data-action="show-error" data-code="404">${ICONS.alertTriangle} Simulasi Error 404</button>
-              <button class="popover-action-row danger" data-nav="login">${ICONS.logout} Keluar (Layar Login SSO)</button>
-            </div>
-          ` : ''}
+            ` : ''}
+
+            ${state.userMenuOpen ? `
+              <div class="popover-menu narrow">
+                <div class="popover-header">
+                  <div>
+                    <div style="font-size:13px">${escapeHtml(roleMeta.user)}</div>
+                    <div style="font-size:11px;font-weight:400;color:var(--ds-text-muted)">${escapeHtml(roleMeta.empId)} · ${escapeHtml(roleMeta.dept)}</div>
+                  </div>
+                </div>
+                <button class="popover-action-row" data-nav="tasks">${ICONS.checkSquare} Tugas Saya</button>
+                <button class="popover-action-row" data-nav="notifications">${ICONS.bell} Notifikasi (${unreadCount})</button>
+                <button class="popover-action-row" data-action="show-error" data-code="403">${ICONS.alertTriangle} Simulasi Error 403</button>
+                <button class="popover-action-row" data-action="show-error" data-code="404">${ICONS.alertTriangle} Simulasi Error 404</button>
+                <button class="popover-action-row danger" data-nav="login">${ICONS.logout} Keluar (Layar Login SSO)</button>
+              </div>
+            ` : ''}
+          </div>
         </div>
+
+        ${state.mobileSearchOpen || state.searchQuery ? `
+          <div class="mobile-search-bar">
+            <div class="mobile-search-input-wrap">
+              <span class="topbar-search-icon">${ICONS.search}</span>
+              <input
+                type="search"
+                id="mobile-search-input"
+                placeholder="Cari nomor dokumen, judul, tag..."
+                value="${escapeHtml(state.searchQuery)}"
+              />
+              ${state.searchQuery
+                ? `<button class="topbar-search-clear" data-action="clear-search" title="Hapus pencarian">${ICONS.x}</button>`
+                : ''
+              }
+            </div>
+            <button class="btn btn-secondary btn-sm" data-action="close-mobile-search">Tutup</button>
+          </div>
+        ` : ''}
       </header>
     `;
   }
@@ -615,7 +711,7 @@
             <button class="btn btn-secondary" data-action="reset-doc-filters">Reset Semua Filter</button>
           </div>
         ` : `
-          <div class="table-wrap">
+          <div class="table-wrap desktop-only-table">
             <table class="data-table">
               <thead>
                 <tr>
@@ -653,6 +749,27 @@
                 `).join('')}
               </tbody>
             </table>
+          </div>
+
+          <div class="mobile-card-list">
+            ${filtered.map(doc => `
+              <button type="button" class="mobile-doc-card" data-open-doc="${escapeHtml(doc.id)}">
+                <div class="mobile-doc-card-top">
+                  <span class="doc-code">${escapeHtml(doc.id)} <span class="mobile-doc-ver">${escapeHtml(doc.version)}</span></span>
+                  ${getStatusBadge(doc.status)}
+                </div>
+                <div class="mobile-doc-card-title">${escapeHtml(doc.title)}</div>
+                <div class="mobile-doc-card-badges">
+                  <span class="badge badge-square badge-draft">${escapeHtml(doc.type)} · ${escapeHtml(doc.dept)}</span>
+                  ${getClassBadge(doc.classification)}
+                  ${doc.controlledCopy ? `<span class="badge badge-square badge-internal">Controlled Copy</span>` : ''}
+                </div>
+                <div class="mobile-doc-card-footer">
+                  <span class="text-muted">${escapeHtml(doc.owner)} · ${escapeHtml(doc.updated)}</span>
+                  <span class="mobile-doc-card-cta">Detail ›</span>
+                </div>
+              </button>
+            `).join('')}
           </div>
         `}
       </div>
@@ -771,7 +888,7 @@
           <h3 style="margin:0;font-size:15px;">Riwayat Versi Dokumen</h3>
           <button class="btn btn-secondary btn-sm" data-action="compare-from-detail" data-doc-id="${escapeHtml(doc.id)}">${ICONS.gitCompare} Bandingkan Versi</button>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap desktop-only-table">
           <table class="data-table">
             <thead>
               <tr><th>Versi</th><th>Status</th><th>Tanggal</th><th>Penulis</th><th>Catatan Perubahan</th></tr>
@@ -788,6 +905,18 @@
               `).join('')}
             </tbody>
           </table>
+        </div>
+        <div class="mobile-card-list bordered">
+          ${versions.map(v => `
+            <div class="mobile-info-card">
+              <div class="mobile-doc-card-top">
+                <strong class="font-mono" style="color:var(--ds-primary)">${escapeHtml(v.ver)}</strong>
+                ${getStatusBadge(v.status)}
+              </div>
+              <div class="text-secondary" style="font-size:13px;margin-top:4px;">${escapeHtml(v.note)}</div>
+              <div class="text-muted" style="font-size:12px;margin-top:6px;">${escapeHtml(v.author)} · ${escapeHtml(v.date)}</div>
+            </div>
+          `).join('')}
         </div>
       `;
     }
@@ -840,7 +969,7 @@
       return `
         <h3 style="margin:0 0 12px;font-size:15px;">Riwayat Aktivitas Terkait ${escapeHtml(doc.id)}</h3>
         ${logs.length === 0 ? `<p class="text-muted">Belum ada aktivitas terekam untuk dokumen ini pada sesi ini.</p>` : `
-          <div class="table-wrap">
+          <div class="table-wrap desktop-only-table">
             <table class="data-table">
               <thead><tr><th>Waktu</th><th>Pengguna</th><th>Aktivitas</th><th>IP</th><th>Hasil</th></tr></thead>
               <tbody>
@@ -855,6 +984,18 @@
                 `).join('')}
               </tbody>
             </table>
+          </div>
+          <div class="mobile-card-list bordered">
+            ${logs.map(l => `
+              <div class="mobile-info-card">
+                <div class="mobile-doc-card-top">
+                  <strong>${escapeHtml(l.activity)}</strong>
+                  <span class="badge ${l.result === 'Berhasil' ? 'badge-active' : 'badge-rejected'}">${escapeHtml(l.result)}</span>
+                </div>
+                <div class="text-secondary" style="font-size:12px;margin-top:4px;">${escapeHtml(l.user)} (${escapeHtml(l.empId)})</div>
+                <div class="text-muted font-mono" style="font-size:11px;margin-top:4px;">${escapeHtml(l.time)} · IP ${escapeHtml(l.ip)}</div>
+              </div>
+            `).join('')}
           </div>
         `}
       `;
@@ -1104,9 +1245,9 @@
       <div class="card">
         <div class="card-body">
           ${renderWizardBody(generatedId)}
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:24px;padding-top:16px;border-top:1px solid var(--ds-border-light);flex-wrap:wrap;gap:12px;">
+          <div class="wizard-footer-actions">
             <button class="btn btn-secondary" data-action="wizard-prev" ${state.wizardStep === 1 ? 'disabled' : ''}>${ICONS.arrowLeft} Sebelumnya</button>
-            <div style="display:flex;gap:10px;">
+            <div class="wizard-footer-right">
               <button class="btn btn-secondary" data-action="wizard-save-draft">Simpan sebagai Draft</button>
               ${state.wizardStep < 4
                 ? `<button class="btn btn-primary" data-action="wizard-next">Lanjutkan ${ICONS.arrowRight}</button>`
@@ -1131,7 +1272,7 @@
         <h2 style="margin:0 0 4px;font-size:18px;">1. Jenis Dokumen, Departemen &amp; Klasifikasi</h2>
         <p class="text-secondary" style="margin:0 0 16px;">Nomor dokumen terkendali akan dibuat secara otomatis berdasarkan pilihan Anda.</p>
 
-        <div class="alert-banner alert-info" style="justify-content:space-between;align-items:center;">
+        <div class="alert-banner alert-info" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
             <strong>Pratinjau Nomor Dokumen Otomatis</strong><br/>
             <span style="font-size:12px;">Nomor resmi dikunci saat dokumen disimpan sebagai Draft atau dikirim.</span>
@@ -1234,7 +1375,7 @@
           </div>
         ` : `
           <div class="progress-card-item">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
               <div style="display:flex;align-items:center;gap:10px;">
                 <div class="kpi-icon-box" style="background:var(--ds-primary-soft);color:var(--ds-primary)">${ICONS.fileText}</div>
                 <div>
@@ -1304,7 +1445,7 @@
           <h1 class="page-title">Tinjauan &amp; Persetujuan Dokumen</h1>
         </div>
         ${queue.length > 0 ? `
-          <div class="header-actions">
+          <div class="header-actions approval-queue-controls">
             <span class="text-secondary" style="font-size:12px;">Antrean (${queue.length}):</span>
             <select class="select-input font-mono" id="approval-queue-select">
               ${queue.map(q => `<option value="${escapeHtml(q.id)}" ${q.id === doc.id ? 'selected' : ''}>${escapeHtml(q.id)} — ${escapeHtml(q.title)}</option>`).join('')}
@@ -1443,19 +1584,19 @@
           <h3 style="margin:20px 0 10px;font-size:15px;">${group}</h3>
           <div class="card">
             ${items.map(n => `
-              <div class="task-row" style="cursor:pointer;" data-notif-id="${escapeHtml(n.id)}">
-                <div style="display:flex;align-items:flex-start;gap:12px;">
+              <div class="task-row notification-row" style="cursor:pointer;" data-notif-id="${escapeHtml(n.id)}">
+                <div class="notif-main">
                   <div class="kpi-icon-box" style="background:${n.unread ? 'var(--ds-primary-soft)' : 'var(--ds-subtle)'};color:${n.unread ? 'var(--ds-primary)' : 'var(--ds-text-muted)'}">
                     ${n.type === 'approval' ? ICONS.userCheck : (n.type === 'revision' ? ICONS.rotateCcw : ICONS.bell)}
                   </div>
-                  <div>
+                  <div class="notif-copy">
                     <div style="font-weight:600;color:var(--ds-text)">
                       ${n.unread ? `<span style="color:var(--ds-primary);margin-right:4px;">●</span>` : ''}${escapeHtml(n.title)}
                     </div>
                     <div class="text-secondary" style="font-size:13px;margin-top:2px;">${escapeHtml(n.desc)}</div>
                   </div>
                 </div>
-                <span class="text-muted" style="font-size:12px;white-space:nowrap;">${escapeHtml(n.time)}</span>
+                <span class="text-muted notif-time">${escapeHtml(n.time)}</span>
               </div>
             `).join('')}
           </div>
@@ -1565,7 +1706,7 @@
 
       <div class="card" style="margin-bottom:16px;">
         <div class="card-body">
-          <div class="form-grid-2" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+          <div class="form-grid-3">
             <div class="form-group" style="margin-bottom:0">
               <label class="form-label">Pengguna</label>
               <select class="select-input" id="audit-user-filter">
@@ -1591,7 +1732,7 @@
           <span style="font-size:13px;">Menampilkan <strong>${filteredLogs.length}</strong> entri log</span>
           <span class="text-muted" style="font-size:12px;">Mode baca-saja (Read-only)</span>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap desktop-only-table">
           <table class="data-table">
             <thead>
               <tr><th>Waktu</th><th>Pengguna</th><th>Aktivitas</th><th>Dokumen</th><th>Alamat IP</th><th>Hasil</th></tr>
@@ -1609,6 +1750,24 @@
               `).join('')}
             </tbody>
           </table>
+        </div>
+        <div class="mobile-card-list">
+          ${filteredLogs.map(l => `
+            <div class="mobile-doc-card static">
+              <div class="mobile-doc-card-top">
+                <strong style="font-size:13px;color:var(--ds-text)">${escapeHtml(l.activity)}</strong>
+                <span class="badge ${l.result === 'Berhasil' ? 'badge-active' : 'badge-rejected'}">${escapeHtml(l.result)}</span>
+              </div>
+              <div style="font-size:12px;color:var(--ds-text-secondary);margin-top:4px;">
+                <strong>${escapeHtml(l.user)}</strong> <span class="font-mono text-muted">(${escapeHtml(l.empId)})</span>
+              </div>
+              <div class="mobile-doc-card-footer" style="margin-top:8px;">
+                <span class="font-mono" style="font-size:11px;color:var(--ds-primary)">${escapeHtml(l.docId)}</span>
+                <span class="font-mono text-muted" style="font-size:11px">${escapeHtml(l.ip)}</span>
+              </div>
+              <div class="font-mono text-muted" style="font-size:11px;margin-top:4px;">${escapeHtml(l.time)}</div>
+            </div>
+          `).join('')}
         </div>
       </div>
     `;
@@ -1644,24 +1803,48 @@
     if (state.adminTab === 'Departemen') {
       return `
         <h3 style="margin:0 0 12px;">Daftar Departemen</h3>
-        <div class="table-wrap"><table class="data-table">
+        <div class="table-wrap desktop-only-table"><table class="data-table">
           <thead><tr><th>Kode</th><th>Nama Departemen</th><th>Kepala Departemen</th><th>Jumlah Dokumen</th></tr></thead>
           <tbody>
             ${DATA.departments.map(d => `<tr><td class="font-mono"><strong>${escapeHtml(d.code)}</strong></td><td>${escapeHtml(d.name)}</td><td>${escapeHtml(d.head)}</td><td>${d.docs}</td></tr>`).join('')}
           </tbody>
         </table></div>
+        <div class="mobile-card-list bordered">
+          ${DATA.departments.map(d => `
+            <div class="mobile-info-card">
+              <div class="mobile-doc-card-top">
+                <span class="badge badge-square badge-primary-soft font-mono">${escapeHtml(d.code)}</span>
+                <span class="text-secondary" style="font-size:12px;"><strong>${d.docs}</strong> dokumen</span>
+              </div>
+              <div style="font-weight:600;margin-top:6px;">${escapeHtml(d.name)}</div>
+              <div class="text-muted" style="font-size:12px;margin-top:2px;">Kepala: ${escapeHtml(d.head)}</div>
+            </div>
+          `).join('')}
+        </div>
       `;
     }
 
     if (state.adminTab === 'Jenis Dokumen') {
       return `
         <h3 style="margin:0 0 12px;">Konfigurasi Jenis Dokumen &amp; Penomoran</h3>
-        <div class="table-wrap"><table class="data-table">
+        <div class="table-wrap desktop-only-table"><table class="data-table">
           <thead><tr><th>Kode</th><th>Jenis Dokumen</th><th>Pola Nomor Otomatis</th><th>Siklus Tinjauan</th></tr></thead>
           <tbody>
             ${DATA.docTypes.map(dt => `<tr><td class="font-mono"><strong>${escapeHtml(dt.code)}</strong></td><td>${escapeHtml(dt.name)}</td><td class="font-mono">${escapeHtml(dt.prefix)}</td><td>${escapeHtml(dt.reviewCycle)}</td></tr>`).join('')}
           </tbody>
         </table></div>
+        <div class="mobile-card-list bordered">
+          ${DATA.docTypes.map(dt => `
+            <div class="mobile-info-card">
+              <div class="mobile-doc-card-top">
+                <span class="badge badge-square badge-primary-soft font-mono">${escapeHtml(dt.code)}</span>
+                <span class="badge badge-draft">${escapeHtml(dt.reviewCycle)}</span>
+              </div>
+              <div style="font-weight:600;margin-top:6px;">${escapeHtml(dt.name)}</div>
+              <div class="font-mono text-muted" style="font-size:11px;margin-top:4px;word-break:break-all;">${escapeHtml(dt.prefix)}</div>
+            </div>
+          `).join('')}
+        </div>
       `;
     }
 
@@ -1670,7 +1853,7 @@
         <h3 style="margin:0 0 12px;">Template Alur Persetujuan</h3>
         ${DATA.approvalTemplates.map(tpl => `
           <div class="progress-card-item">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
               <strong>${escapeHtml(tpl.name)}</strong>
               <span class="badge badge-submitted">SLA: ${escapeHtml(tpl.sla)}</span>
             </div>
@@ -1683,7 +1866,7 @@
     if (state.adminTab === 'Delegasi Approver') {
       return `
         <h3 style="margin:0 0 12px;">Delegasi Persetujuan</h3>
-        <div class="table-wrap"><table class="data-table">
+        <div class="table-wrap desktop-only-table"><table class="data-table">
           <thead><tr><th>Pemberi Delegasi</th><th>Penerima Delegasi</th><th>Periode</th><th>Alasan</th><th>Status</th></tr></thead>
           <tbody>
             ${DATA.delegations.map(del => `
@@ -1697,6 +1880,21 @@
             `).join('')}
           </tbody>
         </table></div>
+        <div class="mobile-card-list bordered">
+          ${DATA.delegations.map(del => `
+            <div class="mobile-info-card">
+              <div class="mobile-doc-card-top">
+                <strong style="font-size:13px;">${escapeHtml(del.reason)}</strong>
+                <span class="badge ${del.active ? 'badge-active' : 'badge-draft'}">${del.active ? 'Aktif' : 'Terjadwal'}</span>
+              </div>
+              <div style="font-size:12px;color:var(--ds-text-secondary);margin-top:6px;">
+                <div>Dari: <strong>${escapeHtml(del.from)}</strong></div>
+                <div>Ke: <strong>${escapeHtml(del.to)}</strong></div>
+              </div>
+              <div class="text-muted" style="font-size:11px;margin-top:6px;">${escapeHtml(del.period)}</div>
+            </div>
+          `).join('')}
+        </div>
       `;
     }
 
@@ -1705,15 +1903,15 @@
       return `
         <h3 style="margin:0 0 14px;">Kebijakan Keamanan &amp; Jaringan</h3>
         <div style="max-width:600px;">
-          <label class="progress-card-item" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;">
+          <label class="progress-card-item setting-toggle-row">
             <div><strong>Batasi Akses Jaringan Internal</strong><div class="text-secondary" style="font-size:12px;">Tolak akses dari IP eksternal tanpa VPN korporat</div></div>
             <input type="checkbox" data-setting="enforceInternalNetwork" ${s.enforceInternalNetwork ? 'checked' : ''} />
           </label>
-          <label class="progress-card-item" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;">
+          <label class="progress-card-item setting-toggle-row">
             <div><strong>Watermark Otomatis Controlled Copy</strong><div class="text-secondary" style="font-size:12px;">Sisipkan identitas user dan tanggal pada setiap pratinjau</div></div>
             <input type="checkbox" data-setting="watermarkControlledCopy" ${s.watermarkControlledCopy ? 'checked' : ''} />
           </label>
-          <label class="progress-card-item" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;">
+          <label class="progress-card-item setting-toggle-row">
             <div><strong>Blokir Unduhan Strictly Confidential</strong><div class="text-secondary" style="font-size:12px;">Hanya izinkan mode baca di layar browser</div></div>
             <input type="checkbox" data-setting="blockStrictlyDownload" ${s.blockStrictlyDownload ? 'checked' : ''} />
           </label>
@@ -1730,7 +1928,7 @@
         </div>
         <button class="btn btn-primary" data-action="open-add-user-modal">${ICONS.plus} Tambah Pengguna</button>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap desktop-only-table">
         <table class="data-table">
           <thead><tr><th>Nama &amp; ID</th><th>Role Sistem</th><th>Fungsi Karyawan</th><th>Departemen</th><th>Clearance Level</th><th>Status</th></tr></thead>
           <tbody>
@@ -1746,6 +1944,23 @@
             `).join('')}
           </tbody>
         </table></div>
+      <div class="mobile-card-list bordered">
+        ${state.adminUsers.map(u => `
+          <div class="mobile-info-card">
+            <div class="mobile-doc-card-top">
+              <div>
+                <strong style="font-size:14px;">${escapeHtml(u.name)}</strong>
+                <div class="font-mono text-muted" style="font-size:11px;">${escapeHtml(u.empId)} · ${escapeHtml(u.dept)}</div>
+              </div>
+              <span class="badge ${u.status === 'Aktif' ? 'badge-active' : 'badge-draft'}">${escapeHtml(u.status)}</span>
+            </div>
+            <div class="mobile-doc-card-badges" style="margin-top:8px;">
+              <span class="badge ${u.role === 'Administrator' ? 'badge-submitted' : (u.role === 'Document Controller' ? 'badge-primary-soft' : (u.role === 'Auditor' ? 'badge-purple' : 'badge-draft'))}">${escapeHtml(u.role)}</span>
+              ${getClassBadge(u.clearance)}
+            </div>
+            <div class="text-secondary" style="font-size:12px;margin-top:6px;">Fungsi: ${escapeHtml(u.functions)}</div>
+          </div>
+        `).join('')}
       </div>
     `;
   }
@@ -1921,6 +2136,7 @@
     app.innerHTML = `
       <div class="app-shell">
         ${renderSidebar()}
+        <div class="mobile-drawer-backdrop ${state.mobileMenuOpen ? 'open' : ''}" data-action="close-mobile-menu"></div>
         <div class="main-column">
           ${renderTopbar()}
           <main class="page-content">
@@ -1928,12 +2144,24 @@
           </main>
           ${renderFooter()}
         </div>
+        ${renderMobileBottomNav()}
       </div>
     `;
   }
 
   /* ==================== EVENT DELEGATION ==================== */
   document.addEventListener('click', (e) => {
+    if (e.target.id === 'modal-backdrop') {
+      closeModal();
+      return;
+    }
+
+    if (e.target.dataset && e.target.dataset.action === 'close-mobile-menu' && !e.target.closest('button')) {
+      state.mobileMenuOpen = false;
+      render();
+      return;
+    }
+
     const target = e.target.closest('button, [data-notif-id]');
     if (!target) {
       if ((state.bellOpen || state.userMenuOpen) && !e.target.closest('.popover-menu')) {
@@ -2022,6 +2250,32 @@
         break;
       case 'toggle-sidebar':
         state.sidebarCollapsed = !state.sidebarCollapsed;
+        render();
+        break;
+      case 'toggle-mobile-menu':
+        state.mobileMenuOpen = !state.mobileMenuOpen;
+        state.bellOpen = false;
+        state.userMenuOpen = false;
+        render();
+        break;
+      case 'close-mobile-menu':
+        state.mobileMenuOpen = false;
+        render();
+        break;
+      case 'toggle-mobile-search':
+        state.mobileSearchOpen = !state.mobileSearchOpen;
+        state.bellOpen = false;
+        state.userMenuOpen = false;
+        render();
+        if (state.mobileSearchOpen) {
+          setTimeout(() => {
+            const el = document.getElementById('mobile-search-input');
+            if (el) el.focus();
+          }, 20);
+        }
+        break;
+      case 'close-mobile-search':
+        state.mobileSearchOpen = false;
         render();
         break;
       case 'clear-search':
@@ -2319,16 +2573,18 @@
 
   document.addEventListener('input', (e) => {
     const id = e.target.id;
-    if (id === 'global-search-input') {
+    if (id === 'global-search-input' || id === 'mobile-search-input') {
       state.searchQuery = e.target.value;
       if (state.view !== 'documents') {
         state.view = 'documents';
       }
       render();
-      const input = document.getElementById('global-search-input');
+      const input = document.getElementById(id);
       if (input) {
         input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
+        if (typeof input.setSelectionRange === 'function') {
+          try { input.setSelectionRange(input.value.length, input.value.length); } catch (_) {}
+        }
       }
     } else if (id === 'detail-comment-input') {
       state.newCommentText = e.target.value;
@@ -2364,13 +2620,14 @@
 
   document.addEventListener('change', (e) => {
     const id = e.target.id;
-    if (id === 'role-select') {
+    if (id === 'role-select' || id === 'mobile-role-select') {
       state.role = e.target.value;
       addAuditLog(`Ganti Pratinjau Peran ke ${state.role}`, '—', 'Berhasil');
       const allowed = getVisibleNavItems().map(i => i.id);
       if (!allowed.includes(state.view) && !['detail', 'compare'].includes(state.view)) {
         state.view = 'tasks';
       }
+      if (id === 'mobile-role-select') state.mobileMenuOpen = false;
       showToast(`Pratinjau peran aktif: ${state.role}`);
       render();
     } else if (id === 'filter-type') {
@@ -2421,6 +2678,22 @@
     } else if (e.target.dataset.setting) {
       state.systemSettings[e.target.dataset.setting] = e.target.checked;
       showToast('Pengaturan sistem diperbarui.', 'success');
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const modalRoot = document.getElementById('modal-root');
+    if (modalRoot && modalRoot.innerHTML.trim()) {
+      closeModal();
+      return;
+    }
+    if (state.mobileMenuOpen || state.bellOpen || state.userMenuOpen || state.mobileSearchOpen) {
+      state.mobileMenuOpen = false;
+      state.bellOpen = false;
+      state.userMenuOpen = false;
+      state.mobileSearchOpen = false;
+      render();
     }
   });
 
